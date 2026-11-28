@@ -2,26 +2,34 @@
 
 A command-line tool that extracts Indicators of Compromise (IOCs) from text and checks their reputation in AbuseIPDB and VirusTotal.
 
-I'm building it as a learning project to practice Python and Git on a problem that comes up in Blue Team work: IOCs in reports and emails are often defanged (e.g. `hxxp://evil[.]com`), so they can't be pasted straight into other tools, and each one still has to be checked by hand.
-
-> **Status:** work in progress. IOC extraction, AbuseIPDB lookups for public IPv4 addresses, VirusTotal lookups for all IOC types, a local cache of lookup results, and saving the results to JSON or CSV work.
+I built it as my first larger Python project, to automate a task that comes up in Blue Team work: IOCs in reports and emails are often defanged (e.g. `hxxp://evil[.]com`), so they can't be pasted straight into other tools, and each one still has to be checked by hand.
 
 ## What it does
 
+Extraction:
+
 - Extracts IPv4 addresses, URLs, domains, and file hashes (MD5, SHA1, SHA256) from a text file.
-- Refangs defanged indicators before extraction (`hxxp`, `[.]`, `[:]`).
-- Validates IPv4 addresses and labels them as public or non-public (private, loopback, documentation ranges).
+- Refangs defanged indicators before extraction (`hxxp`, `[.]`, `[:]`, in any letter case).
+- Validates IPv4 addresses and labels them as public or non-public (private, loopback, documentation ranges). Invalid addresses like `999.1.1.1` are skipped with a warning.
+- Lowercases domains and hashes, removes duplicates, and sorts the results.
 - Skips matches that look like file names (e.g. `report.pdf`) in domain results.
-- Removes duplicates and sorts the results.
+- Lists domains found inside URLs and email addresses as domains too, because VirusTotal rates a domain and a specific URL separately.
+
+Lookups:
+
 - Checks public IPv4 addresses in AbuseIPDB and shows their abuse confidence score (0-100), based on reports from the last 90 days. Up to 5 addresses are checked at the same time.
 - Checks public IPv4 addresses, URLs, domains, and hashes in VirusTotal and shows how many engines flagged each one as malicious (out of the engines that gave a verdict) and how many as suspicious. IOCs that VirusTotal has no data on are shown as "not found".
 - Waits 15 seconds between VirusTotal requests to stay within the free API limit of 4 requests per minute.
-- Saves lookup results to a local cache file and reuses them for 6 hours, so checking the same IOCs again doesn't send new requests. Results taken from the cache are marked with "(cached)".
-- Non-public IP addresses are not sent to either API.
+- Never sends non-public IP addresses to either API.
+- Saves lookup results to a local cache and reuses them for 6 hours, so checking the same IOCs again doesn't send new requests.
 - If an API key is missing, prints a warning and skips that service.
-- Errors from AbuseIPDB or VirusTotal never stop the tool. If a key is rejected, a request limit is reached, or there is no connection, the error is explained once and the IOCs that couldn't be checked are marked as "not checked". After such an error, no more requests are sent to VirusTotal. If a single lookup fails (server error, timeout), only that IOC is marked as not checked.
-- Shows the results as tables, one for each IOC type, and can also save them to a JSON or CSV file.
+- Errors from AbuseIPDB or VirusTotal never stop the tool. If a key is rejected, a request limit is reached, or there is no connection, the error is explained once and the affected IOCs are marked as "not checked". VirusTotal gets no more requests after such an error. A single failed lookup (server error, timeout) only affects that IOC.
+
+Output:
+
+- Shows the results as tables, one for each IOC type.
 - Shows how many lookups were sent, taken from the cache, or not checked, and how long they took.
+- Can also save the results to a JSON or CSV file.
 
 ## Requirements
 
@@ -56,7 +64,17 @@ Install the dependencies:
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and put your API keys after the `=` signs:
+Copy `.env.example` to `.env`:
+
+```
+# Windows (PowerShell)
+Copy-Item .env.example .env
+
+# Linux / macOS
+cp .env.example .env
+```
+
+Then put your API keys after the `=` signs in `.env`:
 
 ```
 ABUSEIPDB_API_KEY=your_abuseipdb_key
@@ -81,16 +99,16 @@ Available types: `ips`, `urls`, `domains`, `hashes`. Run `python main.py -h` for
 
 Only the selected types are looked up. Public IPs are checked in AbuseIPDB and VirusTotal. URLs, domains, and hashes are checked in VirusTotal only.
 
-Because of the 15-second wait, VirusTotal lookups take about 15 seconds per IOC. The first full run on `sample.txt` sends 17 requests to VirusTotal and takes about 4 minutes. After that, the results are cached, so running it again within 6 hours takes less than a second.
+Because of the 15-second wait, VirusTotal lookups take about 15 seconds per IOC. The first full run on `sample.txt` sends 18 requests to VirusTotal and takes about 4.5 minutes. After that, the results are cached, so running it again within 6 hours takes less than a second.
 
-Example output for `python main.py sample.txt` (first run, nothing in the cache):
+Example output for `python main.py sample.txt -o results.json` (first run, nothing in the cache):
 
 ```
 warning: skipping invalid IP address: 999.1.1.1
 Looking up 2 IPs in AbuseIPDB...
-AbuseIPDB lookups: 2 (2 checked, 0 from cache, 0 not checked) in 0.52 s
-Looking up 17 IOCs in VirusTotal (about 15 s per request)...
-VirusTotal lookups: 17 (17 checked, 0 from cache, 0 not checked) in 251.72 s
+AbuseIPDB lookups: 2 (2 checked, 0 from cache, 0 not checked) in 0.50 s
+Looking up 18 IOCs in VirusTotal (about 15 s per request)...
+VirusTotal lookups: 18 (18 checked, 0 from cache, 0 not checked) in 268.18 s
 
 IP            SCOPE       ABUSEIPDB  VIRUSTOTAL
 ------------  ----------  ---------  ----------------------------
@@ -118,22 +136,25 @@ files.example.org                0/92 malicious, 0 suspicious
 login-secure-update.example.com  0/92 malicious, 0 suspicious
 malicious-site.example.com       0/92 malicious, 0 suspicious
 mixed-case.example.net           0/92 malicious, 0 suspicious
+payroll-notice.example.net       0/92 malicious, 0 suspicious
 update.example.org               0/92 malicious, 0 suspicious
 
 HASH                                                              TYPE    VIRUSTOTAL
 ----------------------------------------------------------------  ------  -----------------------------
-44d88612fea8a8f36de82e1278abb02f                                  MD5     60/62 malicious, 0 suspicious
-3395856ce81f2b7382dee72602f798b642f14140                          SHA1    60/62 malicious, 0 suspicious
-275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f  SHA256  60/62 malicious, 0 suspicious
+44d88612fea8a8f36de82e1278abb02f                                  MD5     65/67 malicious, 0 suspicious
+3395856ce81f2b7382dee72602f798b642f14140                          SHA1    65/67 malicious, 0 suspicious
+275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f  SHA256  65/67 malicious, 0 suspicious
+
+Results saved to results.json
 ```
 
-Non-public IPs are not looked up, so they show `-` in both service columns.
+Non-public IPs are not looked up, so they show `-` in both service columns. `sample.txt` also has `Update.Example.ORG` and an uppercase copy of the MD5 hash, which don't show up as separate rows because domains and hashes are lowercased before duplicates are removed.
 
-The same command run again within 6 hours shows the same tables, with "(cached)" added to every result:
+Running it again within 6 hours (here with `-o results.csv`) shows the same tables, with "(cached)" added to every result:
 
 ```
 AbuseIPDB lookups: 2 (0 checked, 2 from cache, 0 not checked) in 0.00 s
-VirusTotal lookups: 17 (0 checked, 17 from cache, 0 not checked) in 0.00 s
+VirusTotal lookups: 18 (0 checked, 18 from cache, 0 not checked) in 0.00 s
 ```
 
 The "lookups" lines show how many IOCs were sent to the service, taken from the cache, or not checked because of an error.
@@ -155,16 +176,18 @@ IP        SCOPE   ABUSEIPDB                   VIRUSTOTAL
 9.9.9.13  public  not checked: no connection  not checked: VirusTotal lookups stopped
 ```
 
+If the file has no IOCs of the selected types, the tool prints a short message instead of the tables.
+
 Warnings, progress messages, and errors are printed to stderr, and the tables to stdout. This means `python main.py sample.txt > results.txt` saves only the tables to the file, while the messages stay in the terminal.
 
-A few things to keep in mind when reading the results:
+`sample.txt` is a fictional incident report with test data. It only contains documentation and private IP ranges, reserved example domains, two well-known public DNS resolvers, and the hashes of the harmless EICAR test file (which is why the hashes get so many detections). It also has a few values that look like IOCs but aren't, like `999.1.1.1` and the version string `1.2.3`.
 
-- VirusTotal results change over time, so the numbers above may differ when you run it.
-- The VirusTotal total only counts engines that gave a verdict. Engines that timed out, failed, or don't support the file type are left out, so the total can be lower than the number of engines shown on the VirusTotal website. For example, the EICAR hashes above show `60/62` because VirusTotal also listed 5 engines that timed out and 7 that don't support the file type.
+## Reading the results
+
+- The scores are a signal, not a verdict. For example, when I checked `94.140.14.14` (AdGuard DNS), it had an AbuseIPDB score of 23/100. Public DNS resolvers can get reported because attackers spoof their addresses, for example in reflection attacks.
 - A single detection on a well-known address (like `1/92` for `8.8.8.8`) is most likely a false positive, which is why the tool always shows the total number of engines.
-- VirusTotal only has data on URLs that someone has submitted before. This tool does not submit anything, so new URLs show up as "not found".
-
-`sample.txt` is a fictional report with test data. It only contains documentation IP ranges, `example` domains, well-known public DNS resolvers, and the hashes of the harmless EICAR test file (which is why the hashes get so many detections).
+- The VirusTotal total only counts engines that gave a verdict. Engines that timed out, failed, or don't support the file type are left out, so the total can be lower than the number of engines shown on the VirusTotal website. For example, the EICAR hashes above show `65/67` instead of `65/72`, because VirusTotal also listed 5 engines that don't support the file type.
+- VirusTotal results change over time, so the numbers above may differ when you run it.
 
 ## Saving results to a file
 
@@ -179,7 +202,7 @@ The format is chosen by the file extension: `.json` or `.csv`. Other extensions 
 
 ### JSON
 
-The results are grouped by IOC type. Each IOC has the data from each service it was looked up in, or `null` if it wasn't looked up (for example, non-public IPs). The beginning of the file for `sample.txt` (second run, so the results come from the cache):
+The results are grouped by IOC type. Each IOC has the data from each service it was looked up in, or `null` if it wasn't looked up (for example, non-public IPs). The beginning of the file for `sample.txt` (first run, so nothing comes from the cache):
 
 ```json
 {
@@ -188,18 +211,18 @@ The results are grouped by IOC type. Each IOC has the data from each service it 
       "scope": "public",
       "abuseipdb": {
         "abuse_confidence_score": 0,
-        "cached": true,
+        "cached": false,
         "not_checked_reason": null
       },
       "virustotal": {
         "analysis_stats": {
-          "harmless": 57,
           "malicious": 1,
           "suspicious": 0,
-          "timeout": 0,
-          "undetected": 34
+          "undetected": 34,
+          "harmless": 57,
+          "timeout": 0
         },
-        "cached": true,
+        "cached": false,
         "not_checked_reason": null
       }
     },
@@ -207,18 +230,18 @@ The results are grouped by IOC type. Each IOC has the data from each service it 
       "scope": "public",
       "abuseipdb": {
         "abuse_confidence_score": 0,
-        "cached": true,
+        "cached": false,
         "not_checked_reason": null
       },
       "virustotal": {
         "analysis_stats": {
-          "harmless": 53,
           "malicious": 1,
           "suspicious": 0,
-          "timeout": 0,
-          "undetected": 38
+          "undetected": 38,
+          "harmless": 53,
+          "timeout": 0
         },
-        "cached": true,
+        "cached": false,
         "not_checked_reason": null
       }
     },
@@ -255,10 +278,11 @@ domains,files.example.org,,,,,0,0,92,cached
 domains,login-secure-update.example.com,,,,,0,0,92,cached
 domains,malicious-site.example.com,,,,,0,0,92,cached
 domains,mixed-case.example.net,,,,,0,0,92,cached
+domains,payroll-notice.example.net,,,,,0,0,92,cached
 domains,update.example.org,,,,,0,0,92,cached
-hashes,44d88612fea8a8f36de82e1278abb02f,,MD5,,,60,0,62,cached
-hashes,3395856ce81f2b7382dee72602f798b642f14140,,SHA1,,,60,0,62,cached
-hashes,275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f,,SHA256,,,60,0,62,cached
+hashes,44d88612fea8a8f36de82e1278abb02f,,MD5,,,65,0,67,cached
+hashes,3395856ce81f2b7382dee72602f798b642f14140,,SHA1,,,65,0,67,cached
+hashes,275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f,,SHA256,,,65,0,67,cached
 ```
 
 The status columns say where each result came from:
@@ -268,7 +292,7 @@ The status columns say where each result came from:
 
 ## Cache
 
-Lookup results are saved to `lookup_cache.json`. The file is created in the folder you run the command from.
+Lookup results are saved to `lookup_cache.json`, next to `cache.py`. The same file is used no matter which folder you run the command from.
 
 - A cached result is used for 6 hours. After that, the IOC is looked up again.
 - "Not found" results from VirusTotal are cached too. Errors (server errors, timeouts, rejected keys) are not, so those IOCs are checked again on the next run.
@@ -277,12 +301,22 @@ Lookup results are saved to `lookup_cache.json`. The file is created in the fold
 
 `lookup_cache.json` is listed in `.gitignore`, so it stays on your machine.
 
+## Limitations
+
+- Only IPv4 addresses are extracted. IPv6 addresses are not.
+- The tool is meant for plain text, not HTML. In HTML source, a URL picks up the characters after it (e.g. `http://example.com">link</a`).
+- Version numbers with four parts (like `1.2.3.4`) look the same as IPv4 addresses, so they are listed as IPs (and looked up if they're public addresses).
+- File names with an extension that is also a real top-level domain (like `.zip` or `.mov`) are listed as domains.
+- The hash type is only guessed from the length, so any 32 hex characters count as MD5.
+- VirusTotal only has data on URLs that someone has submitted before. This tool does not submit anything, so new URLs show up as "not found". URLs are also looked up by their exact text, and a trailing `/` is dropped during extraction, so a URL can be "not found" even if VirusTotal has a report for the original.
+- The MD5, SHA1, and SHA256 hashes of the same file are looked up separately, so one file can use three VirusTotal requests.
+
 ## Project structure
 
 - `main.py` - command-line interface, tables, and saving results to a file
 - `extractor.py` - IOC extraction and refanging
 - `enrich.py` - AbuseIPDB and VirusTotal lookups
 - `cache.py` - saving and reading cached lookup results
-- `sample.txt` - sample input for testing
+- `sample.txt` - fictional incident report used as sample input
 - `requirements.txt` - Python dependencies
 - `.env.example` - template for the `.env` file with the API keys
