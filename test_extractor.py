@@ -2,7 +2,7 @@
 
 import ipaddress
 
-from extractor import extract_ips, extract_urls, refang_text
+from extractor import extract_domains, extract_ips, extract_urls, refang_text
 
 
 def test_refang_text_replaces_uppercase_hxxps():
@@ -85,3 +85,18 @@ def test_extract_urls_removes_duplicates():
 def test_extract_urls_ignores_case_of_scheme():
     text = "See HTTPS://example.com"
     assert extract_urls(text) == ["HTTPS://example.com"]
+
+
+def test_extract_domains_ignores_case_for_duplicates():
+    text = "Example.COM and example.com"
+    assert extract_domains(text) == ["example.com"]
+
+
+def test_extract_domains_skips_file_names():
+    text = "Open Invoice.PDF and report.pdf from files.example.org"
+    assert extract_domains(text) == ["files.example.org"]
+
+
+def test_extract_domains_finds_domains_in_urls_and_emails():
+    text = "From billing@payroll.example.net via https://cdn.example.org/a"
+    assert extract_domains(text) == ["cdn.example.org", "payroll.example.net"]
