@@ -322,3 +322,7 @@ Lookup results are saved to `lookup_cache.json`, next to `cache.py`. The same fi
 - `sample.txt` - fictional incident report used as sample input
 - `requirements.txt` - Python dependencies
 - `.env.example` - template for the `.env` file with the API keys
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
