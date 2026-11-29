@@ -2,7 +2,20 @@
 
 import ipaddress
 
-from extractor import extract_domains, extract_ips, extract_urls, refang_text
+from extractor import (
+    extract_domains,
+    extract_hashes,
+    extract_ips,
+    extract_urls,
+    refang_text,
+)
+
+# Hashes of the harmless EICAR test file, the same as in sample.txt.
+EICAR_MD5 = "44d88612fea8a8f36de82e1278abb02f"
+EICAR_SHA1 = "3395856ce81f2b7382dee72602f798b642f14140"
+EICAR_SHA256 = (
+    "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
+)
 
 
 def test_refang_text_replaces_uppercase_hxxps():
@@ -100,3 +113,30 @@ def test_extract_domains_skips_file_names():
 def test_extract_domains_finds_domains_in_urls_and_emails():
     text = "From billing@payroll.example.net via https://cdn.example.org/a"
     assert extract_domains(text) == ["cdn.example.org", "payroll.example.net"]
+
+
+def test_extract_hashes_groups_by_type():
+    text = f"{EICAR_MD5} {EICAR_SHA1} {EICAR_SHA256}"
+    assert extract_hashes(text) == {
+        "MD5": [EICAR_MD5],
+        "SHA1": [EICAR_SHA1],
+        "SHA256": [EICAR_SHA256],
+    }
+
+
+def test_extract_hashes_lowercases_and_removes_duplicates():
+    text = f"{EICAR_MD5} {EICAR_MD5.upper()}"
+    assert extract_hashes(text) == {
+        "MD5": [EICAR_MD5],
+        "SHA1": [],
+        "SHA256": [],
+    }
+
+
+def test_extract_hashes_does_not_split_longer_hashes():
+    text = EICAR_SHA256
+    assert extract_hashes(text) == {
+        "MD5": [],
+        "SHA1": [],
+        "SHA256": [EICAR_SHA256],
+    }
