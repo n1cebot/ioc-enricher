@@ -4,6 +4,8 @@ A command-line tool that extracts Indicators of Compromise (IOCs) from text and 
 
 I built it as my first larger Python project, to automate a task that comes up in Blue Team work: IOCs in reports and emails are often defanged (e.g. `hxxp://evil[.]com`), so they can't be pasted straight into other tools, and each one still has to be checked by hand.
 
+![Example run on sample.txt](images/example-run.png)
+
 ## What it does
 
 Extraction:
@@ -106,9 +108,9 @@ Example output for `python main.py sample.txt -o results.json` (first run, nothi
 ```
 warning: skipping invalid IP address: 999.1.1.1
 Looking up 2 IPs in AbuseIPDB...
-AbuseIPDB lookups: 2 (2 checked, 0 from cache, 0 not checked) in 0.50 s
+AbuseIPDB lookups: 2 (2 checked, 0 from cache, 0 not checked) in 0.51 s
 Looking up 18 IOCs in VirusTotal (about 15 s per request)...
-VirusTotal lookups: 18 (18 checked, 0 from cache, 0 not checked) in 268.18 s
+VirusTotal lookups: 18 (18 checked, 0 from cache, 0 not checked) in 266.07 s
 
 IP            SCOPE       ABUSEIPDB  VIRUSTOTAL
 ------------  ----------  ---------  ----------------------------
