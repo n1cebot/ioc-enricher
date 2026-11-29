@@ -2,7 +2,7 @@
 
 import ipaddress
 
-from extractor import extract_ips, refang_text
+from extractor import extract_ips, extract_urls, refang_text
 
 
 def test_refang_text_replaces_uppercase_hxxps():
@@ -62,3 +62,26 @@ def test_extract_ips_skips_non_ip_numbers():
     valid_ips, invalid_ips = extract_ips(text)
     assert valid_ips == []
     assert invalid_ips == []
+
+
+def test_extract_urls_finds_http_and_https():
+    text = "Go to http://a.example.com and https://b.example.org/x"
+    assert extract_urls(text) == [
+        "http://a.example.com",
+        "https://b.example.org/x",
+    ]
+
+
+def test_extract_urls_strips_final_period():
+    text = "Visit https://example.com/login."
+    assert extract_urls(text) == ["https://example.com/login"]
+
+
+def test_extract_urls_removes_duplicates():
+    text = "https://example.com and https://example.com"
+    assert extract_urls(text) == ["https://example.com"]
+
+
+def test_extract_urls_ignores_case_of_scheme():
+    text = "See HTTPS://example.com"
+    assert extract_urls(text) == ["HTTPS://example.com"]
