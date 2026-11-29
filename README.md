@@ -1,5 +1,7 @@
 # IOC Enricher
 
+[![Tests](https://github.com/n1cebot/ioc-enricher/actions/workflows/tests.yml/badge.svg)](https://github.com/n1cebot/ioc-enricher/actions/workflows/tests.yml)
+
 A command-line tool that extracts Indicators of Compromise (IOCs) from text and checks their reputation in AbuseIPDB and VirusTotal.
 
 I built it as my first larger Python project, to automate a task that comes up in Blue Team work: IOCs in reports and emails are often defanged (e.g. `hxxp://evil[.]com`), so they can't be pasted straight into other tools, and each one still has to be checked by hand.
