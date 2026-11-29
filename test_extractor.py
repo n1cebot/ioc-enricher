@@ -5,6 +5,7 @@ import ipaddress
 from extractor import (
     extract_domains,
     extract_hashes,
+    extract_iocs,
     extract_ips,
     extract_urls,
     refang_text,
@@ -100,7 +101,7 @@ def test_extract_urls_ignores_case_of_scheme():
     assert extract_urls(text) == ["HTTPS://example.com"]
 
 
-def test_extract_domains_ignores_case_for_duplicates():
+def test_extract_domains_lowercases_and_removes_duplicates():
     text = "Example.COM and example.com"
     assert extract_domains(text) == ["example.com"]
 
@@ -140,3 +141,10 @@ def test_extract_hashes_does_not_split_longer_hashes():
         "SHA1": [],
         "SHA256": [EICAR_SHA256],
     }
+
+
+def test_extract_iocs_refangs_before_extracting():
+    text = "hxxp://evil[.]example[.]com"
+    iocs = extract_iocs(text)
+    assert iocs["urls"] == ["http://evil.example.com"]
+    assert iocs["domains"] == ["evil.example.com"]
