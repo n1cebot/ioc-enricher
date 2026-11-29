@@ -7,7 +7,13 @@ import re
 IOC_TYPES = ["ips", "urls", "domains", "hashes"]
 
 # Keys are regex patterns, so brackets and dots are escaped.
-REFANG_REPLACEMENTS = {"hxxp": "http", r"\[\.\]": ".", r"\[:\]": ":"}
+# hxxps comes before hxxp, so HXXPS doesn't end up as httpS.
+REFANG_REPLACEMENTS = {
+    "hxxps": "https",
+    "hxxp": "http",
+    r"\[\.\]": ".",
+    r"\[:\]": ":",
+}
 
 HASH_LENGTHS = {"MD5": 32, "SHA1": 40, "SHA256": 64}
 
@@ -20,7 +26,7 @@ FILE_EXTENSIONS = {
 
 
 def refang_text(text):
-    """Convert defanged IOCs (hxxp, [.], [:]) back to normal form."""
+    """Convert defanged IOCs (hxxp, hxxps, [.], [:]) to normal form."""
     for defanged, normal in REFANG_REPLACEMENTS.items():
         text = re.sub(defanged, normal, text, flags=re.IGNORECASE)
     return text

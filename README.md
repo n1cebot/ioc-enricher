@@ -11,7 +11,7 @@ I built it as my first larger Python project, to automate a task that comes up i
 Extraction:
 
 - Extracts IPv4 addresses, URLs, domains, and file hashes (MD5, SHA1, SHA256) from a text file.
-- Refangs defanged indicators before extraction (`hxxp`, `[.]`, `[:]`, in any letter case).
+- Refangs defanged indicators before extraction (`hxxp`, `hxxps`, `[.]`, `[:]`, in any letter case).
 - Validates IPv4 addresses and labels them as public or non-public (private, loopback, documentation ranges). Invalid addresses like `999.1.1.1` are skipped with a warning.
 - Lowercases domains and hashes, removes duplicates, and sorts the results.
 - Skips matches that look like file names (e.g. `report.pdf`) in domain results.
