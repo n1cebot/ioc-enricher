@@ -313,14 +313,25 @@ Lookup results are saved to `lookup_cache.json`, next to `cache.py`. The same fi
 - VirusTotal only has data on URLs that someone has submitted before. This tool does not submit anything, so new URLs show up as "not found". URLs are also looked up by their exact text, and a trailing `/` is dropped during extraction, so a URL can be "not found" even if VirusTotal has a report for the original.
 - The MD5, SHA1, and SHA256 hashes of the same file are looked up separately, so one file can use three VirusTotal requests.
 
+## Tests
+
+The extraction and refanging functions in `extractor.py` are covered by tests in `test_extractor.py`. The tests don't need API keys or an internet connection. To run them, install the development dependencies and run pytest:
+
+```
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Project structure
 
 - `main.py` - command-line interface, tables, and saving results to a file
 - `extractor.py` - IOC extraction and refanging
 - `enrich.py` - AbuseIPDB and VirusTotal lookups
 - `cache.py` - saving and reading cached lookup results
+- `test_extractor.py` - tests for `extractor.py`
 - `sample.txt` - fictional incident report used as sample input
 - `requirements.txt` - Python dependencies
+- `requirements-dev.txt` - Python dependencies plus pytest, for running the tests
 - `.env.example` - template for the `.env` file with the API keys
 
 ## License
